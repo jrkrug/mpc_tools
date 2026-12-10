@@ -73,6 +73,19 @@ local LED_SOLID = 0x01;
 local LED_FLASH = 0x02;
 local LED_PULSE = 0x03;
 
+local SHIFT_SOFT_LABELS = {
+  [0] = "MAIN",
+  [1] = "MIXER",
+  [2] = "MATRIX",
+  [3] = "CLIP",
+  [4] = "EDIT",
+  [5] = "SOUNDS",
+  [6] = "UNDO",
+  [7] = "REDO",
+};
+
+local QLINK_BANK_MAX = 1;      -- 0 = Q-Links 1-8, 1 = Q-Links 9-16
+
 local MPC_PPQN = 960.0;
 
 -- SL MkIII SysEx header (omit F0/F7; MPC's SendMIDISysex adds them)
@@ -529,9 +542,15 @@ end
 -- Screen, Q-Link, Fader, Pad & Button painters
 -----------------------------------------------------------------------------------------------
 
-local function updateQLinkColumn(col)
+local function qlinkIndexForColumn(col)
   local qIdx = qlinkBank * COLS + col;
-  local q = qlinkAt(qIdx);
+  if qIdx < 0 or qIdx >= numQLinks() then return nil; end
+  return qIdx;
+end
+
+local function updateQLinkColumn(col)
+  local qIdx = qlinkIndexForColumn(col);
+  local q = (qIdx ~= nil) and qlinkAt(qIdx) or nil;
   if not q then
     setScreenText(col, 0, "");
     setScreenText(col, 1, "");
@@ -556,10 +575,9 @@ local function updateQLinkColumn(col)
     setScreenColor(col, 1, P.off);
     setKnobDial(col, 0);
   else
-    local knobColor = currentTrackPaletteColor();
     setScreenText(col, 0, name);
     setScreenText(col, 1, valStr);
-    setScreenColor(col, 0, knobColor);
+    setScreenColor(col, 0, currentTrackPaletteColor());
     setScreenColor(col, 1, P.white);
     setKnobDial(col, pos);
   end
@@ -573,7 +591,8 @@ end
 
 local function syncQLinkDials()
   for col = 0, COLS - 1 do
-    local q = qlinkAt(qlinkBank * COLS + col);
+    local qIdx = qlinkIndexForColumn(col);
+    local q = (qIdx ~= nil) and qlinkAt(qIdx) or nil;
     if q then
       local okName, name = pcall(function() return q.TargetName.value; end);
       if okName and name ~= "" then
@@ -603,9 +622,12 @@ local function updateFifthScreen()
   local bankColor = (qlinkBank == 0) and P.cyan or P.orange;
   local modeColor = (faderBtnMode == 0) and P.orange or P.red;
 
+  local okMet, metro = pcall(function() return mpc.sequencer.MetronomeEnabled.value; end);
+  local metOn = (okMet and metro == true);
+
   setScreenText(8, 0, trackLabel);
   setScreenText(8, 1, bankLabel);
-  setScreenText(8, 2, shiftHeld and "SHIFT" or "MPC 3.10");
+  setScreenText(8, 2, shiftHeld and "SHIFT" or (metOn and "METRO ON" or "MPC 3.10"));
   setScreenText(8, 3, modeLabel);
 
   setScreenColor(8, 0, tColor);
@@ -615,7 +637,7 @@ local function updateFifthScreen()
 
   -- Display Up/Down LEDs
   setButtonLed(CC_DISPLAY_UP,   qlinkBank > 0 and P.white or P.dimWhite);
-  setButtonLed(CC_DISPLAY_DOWN, qlinkBank < 1 and P.white or P.dimWhite);
+  setButtonLed(CC_DISPLAY_DOWN, qlinkBank < QLINK_BANK_MAX and P.white or P.dimWhite);
 
   -- Buttons Up/Down LEDs (fader button layer)
   setButtonLed(CC_BUTTONS_UP,   faderBtnMode == 0 and P.orange or P.dimWhite);
@@ -626,65 +648,74 @@ local function updateTrackColumnUI(col)
   local globalIdx, track = windowTrack(col);
   local curCol = currentTrackColumn();
 
-  if not track then
-    -- Screen bottom row & soft button
-    setScreenText(col, 3, "");
-    setScreenColor(col, 2, P.off);
-    setBottomHighlight(col, false);
-    setSoftBtnLedRGB(col, LED_SOLID, 0, 0, 0);
+  local now = getTimerNow();
+  local holdingFader = (now ~= nil and now < faderHoldUntilMs);
+  local isSelected = (track ~= nil and col == curCol);
 
-    -- Fader LED & fader buttons
+  -- 1) Fader RGB LED & 16 Fader buttons always reflect the track in this column
+  local r, g, b = 0, 0, 0;
+  local name, tColor = "", P.off;
+  if not track then
     setFaderLedRGB(col, 0, 0, 0);
     setButtonLed(FADER_BTN1_BASE + col, P.off);
     setButtonLed(FADER_BTN2_BASE + col, P.off);
-    return;
+  else
+    local okName, trkName = pcall(function() return track.Name.value; end);
+    local okCol, argb     = pcall(function() return track.Colour.value; end);
+    local okVol, vol      = pcall(function() return track.Volume.value; end);
+
+    name = (okName and trkName and trkName ~= "") and trkName or ("Trk " .. tostring((globalIdx or col) + 1));
+    argb = (okCol and argb) or 0xFFFFFF;
+    vol  = clamp((okVol and vol) or 0.0, 0.0, 1.0);
+    tColor = argbToPalette(argb, P.white);
+
+    local muted = trackFlag(track, "Mute");
+    local scale = muted and (vol * 0.12) or (0.06 + vol * 0.94);
+    if vol <= 0.001 then scale = 0.0; end
+    r, g, b = argbToRGB7(argb, scale);
+
+    if isSelected and blinkWhite and not holdingFader then
+      setFaderLedRGB(col, 127, 127, 127);
+    else
+      setFaderLedRGB(col, r, g, b);
+    end
+
+    if faderBtnMode == 0 then
+      local soloed = trackFlag(track, "Solo");
+      setButtonLed(FADER_BTN1_BASE + col, muted  and P.orange or P.dimWhite);
+      setButtonLed(FADER_BTN2_BASE + col, soloed and P.blue   or P.dimWhite);
+    else
+      local armed = trackFlag(track, "RecArm");
+      local active = columnHasActiveClip(col);
+      setButtonLed(FADER_BTN1_BASE + col, armed  and P.red   or P.dimWhite);
+      setButtonLed(FADER_BTN2_BASE + col, active and P.green or P.dimWhite);
+    end
   end
 
-  local okName, name = pcall(function() return track.Name.value; end);
-  local okCol, argb  = pcall(function() return track.Colour.value; end);
-  local okVol, vol   = pcall(function() return track.Volume.value; end);
-
-  name = (okName and name and name ~= "") and name or ("Trk " .. tostring((globalIdx or col) + 1));
-  argb = (okCol and argb) or 0xFFFFFF;
-  vol  = clamp((okVol and vol) or 0.0, 0.0, 1.0);
-
-  local tColor = argbToPalette(argb, P.white);
-  local isSelected = (col == curCol);
-
-  -- Track RGB color dimmed by track volume (and further dimmed if muted)
-  local muted = trackFlag(track, "Mute");
-  local scale = muted and (vol * 0.12) or (0.06 + vol * 0.94);
-  if vol <= 0.001 then scale = 0.0; end
-  local r, g, b = argbToRGB7(argb, scale);
-
-  -- Screen row 3 (track name) + bottom box color/highlight + synced fader & select LEDs
-  -- Both the fader LED and Track Select button fade smoothly with fader volume;
-  -- for the currently selected track, both blink together on the beat between white and the faded track color.
-  setScreenText(col, 3, name);
-  setScreenColor(col, 2, tColor);
-  setBottomHighlight(col, isSelected);
-  local now = getTimerNow();
-  local holdingFader = (now ~= nil and now < faderHoldUntilMs);
-  if isSelected and blinkWhite and not holdingFader then
-    setFaderLedRGB(col, 127, 127, 127);
-    setSoftBtnLedRGB(col, LED_SOLID, 127, 127, 127);
+  -- 2) Screen row 3 (bottom row) & 8 Screen Soft Buttons:
+  --    While Shift is held -> MPC screen / Undo / Redo shortcut layer (all 8 dim white).
+  --    Normally            -> Track names & volume-faded track RGB colors (selected blinks white).
+  if shiftHeld then
+    setScreenText(col, 3, SHIFT_SOFT_LABELS[col] or "");
+    setScreenColor(col, 2, P.grey);
+    setBottomHighlight(col, false);
+    setSoftBtnLedRGB(col, LED_SOLID, 28, 28, 28);
   else
-    setFaderLedRGB(col, r, g, b);
-    setSoftBtnLedRGB(col, LED_SOLID, r, g, b);
-  end
-
-  -- 16 Fader buttons
-  if faderBtnMode == 0 then
-    -- Mode 0: Upper = Mute, Lower = Solo
-    local soloed = trackFlag(track, "Solo");
-    setButtonLed(FADER_BTN1_BASE + col, muted  and P.orange or P.dimWhite);
-    setButtonLed(FADER_BTN2_BASE + col, soloed and P.blue   or P.dimWhite);
-  else
-    -- Mode 1: Upper = Rec Arm, Lower = Stop Clips
-    local armed = trackFlag(track, "RecArm");
-    local active = columnHasActiveClip(col);
-    setButtonLed(FADER_BTN1_BASE + col, armed  and P.red   or P.dimWhite);
-    setButtonLed(FADER_BTN2_BASE + col, active and P.green or P.dimWhite);
+    if not track then
+      setScreenText(col, 3, "");
+      setScreenColor(col, 2, P.off);
+      setBottomHighlight(col, false);
+      setSoftBtnLedRGB(col, LED_SOLID, 0, 0, 0);
+    else
+      setScreenText(col, 3, name);
+      setScreenColor(col, 2, tColor);
+      setBottomHighlight(col, isSelected);
+      if isSelected and blinkWhite and not holdingFader then
+        setSoftBtnLedRGB(col, LED_SOLID, 127, 127, 127);
+      else
+        setSoftBtnLedRGB(col, LED_SOLID, r, g, b);
+      end
+    end
   end
 end
 
@@ -892,8 +923,8 @@ local function updateQLinkKnobMappings(enable)
     local cc = KNOB_CC_BASE + col;
     try("RemoveInfiniteCCToQLink", function() qlMap.RemoveInfiniteCCToQLink(CH_INCONTROL, cc); end);
     if enable then
-      local qIdx = qlinkBank * COLS + col;
-      if qIdx < maxQ then
+      local qIdx = qlinkIndexForColumn(col);
+      if qIdx ~= nil and qIdx < maxQ then
         try("AddInfiniteCCToQLink", function() qlMap.AddInfiniteCCToQLink(CH_INCONTROL, cc, qIdx); end);
       end
     end
@@ -1027,7 +1058,10 @@ local function registerListeners()
   try("Loop:listen",             function() mpc.sequencer.Loop:listen(updateTransportLeds, deviceName); end);
   try("RecordState:listen",      function() mpc.sequencer.RecordState:listen(updateTransportLeds, deviceName); end);
   try("OverdubState:listen",     function() mpc.sequencer.OverdubState:listen(updateTransportLeds, deviceName); end);
-  try("MetronomeEnabled:listen", function() mpc.sequencer.MetronomeEnabled:listen(updateTransportLeds, deviceName); end);
+  try("MetronomeEnabled:listen", function() mpc.sequencer.MetronomeEnabled:listen(function()
+    updateTransportLeds();
+    updateFifthScreen();
+  end, deviceName); end);
 end
 
 local function clearListeners()
@@ -1073,7 +1107,7 @@ end
 -----------------------------------------------------------------------------------------------
 
 local function setQLinkBank(bank)
-  bank = clamp(bank, 0, 1);
+  bank = clamp(bank, 0, QLINK_BANK_MAX);
   if bank == qlinkBank then return; end
   qlinkBank = bank;
   updateQLinkKnobMappings(true);
@@ -1137,7 +1171,43 @@ local function handleFader(col, value)
   try("track.Volume", function() track.Volume.value = value / 127.0; end);
 end
 
+local function pressMpcButton(buttonName)
+  if not buttonName then return false; end
+  return try("press." .. buttonName, function()
+    local cs = mpc.controlSurface;
+    if cs and cs[buttonName] and cs[buttonName].Press then
+      cs[buttonName].Press();
+    else
+      error("button not found: " .. tostring(buttonName));
+    end
+  end);
+end
+
+local function handleShiftSoftButton(col)
+  if col == 0 then
+    try("mode.Main", function() mpc.engineMode.RequestModeChange("Main Mode"); end);
+  elseif col == 1 then
+    pressMpcButton("trackMixer");
+  elseif col == 2 then
+    try("mode.ClipMatrix", function() mpc.engineMode.RequestModeChange("Clip Matrix"); end);
+  elseif col == 3 then
+    try("mode.ClipEditor", function() mpc.engineMode.RequestModeChange("Clip Editor"); end);
+  elseif col == 4 then
+    pressMpcButton("programEdit");
+  elseif col == 5 then
+    pressMpcButton("sounds");
+  elseif col == 6 then
+    try("Undo", function() mpc.commandManager.Undo(); end);
+  elseif col == 7 then
+    try("Redo", function() mpc.commandManager.Redo(); end);
+  end
+end
+
 local function handleSoftButton(col)
+  if shiftHeld then
+    handleShiftSoftButton(col);
+    return;
+  end
   local globalIdx, track = windowTrack(col);
   if not track then return; end
   if hasClipWorkflow then
@@ -1192,14 +1262,22 @@ local function handleTransport(cc)
     end);
   elseif cc == CC_LOOP then
     if shiftHeld then
-      try("Metronome", function() mpc.sequencer.MetronomeEnabled.value = not mpc.sequencer.MetronomeEnabled.value; end);
+      try("Metronome", function()
+        local nextVal = not mpc.sequencer.MetronomeEnabled.value;
+        mpc.sequencer.MetronomeEnabled.value = nextVal;
+        sendNotification("Metronome", nextVal and "ON" or "OFF");
+      end);
+      updateFifthScreen();
     else
       try("Loop", function() mpc.sequencer.Loop.value = not mpc.sequencer.Loop.value; end);
     end
   elseif cc == CC_RECORD then
-    try("Record", function()
-      if shiftHeld then mpc.sequencer.Overdub(); else mpc.sequencer.Record(); end
-    end);
+    if shiftHeld then
+      pressMpcButton("recordToArrange");
+      sendNotification("Record", "Record to Arrange");
+    else
+      try("Record", function() mpc.sequencer.Record(); end);
+    end
   end
   updateTransportLeds();
 end
@@ -1240,6 +1318,7 @@ function slMkIII.HandleMIDICC(channel, cc, value)
       slMkIII.mappings.controlSurface.qlinks.SetQLinkFineAdjust(shiftHeld);
     end);
     updateFifthScreen();
+    updateAllTrackColumns();
     updateTransportLeds();
     return;
   end

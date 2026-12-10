@@ -68,7 +68,7 @@ All controls operate in **InControl mode** on Port 2 (MIDI Channel 16).
 | **Scene 1 / Scene 2** (CC 83–84) | Trigger clip matrix rows 1 & 2 in view | **Shift + Scene 2:** Stop All Clips |
 | **Scene Up / Down** (CC 85–86) | Scroll clip matrix window up / down by 1 scene | Bank up / down by 2 scenes |
 | **8 Faders** (CC 41–48) | Track **Volume** for the 8 tracks in view | — |
-| **8 Screen Soft Buttons** (CC 51–58) | **Select** tracks 1–8 in view (track names shown along screen bottom row) | — |
+| **8 Screen Soft Buttons** (CC 51–58) | **Select** tracks 1–8 in view (track names shown along screen bottom row) | All 8 buttons turn dim white & bottom row flips to MPC shortcuts:<br>**1:** `MAIN` · **2:** `MIXER` · **3:** `MATRIX` · **4:** `CLIP`<br>**5:** `EDIT` · **6:** `SOUNDS` · **7:** `UNDO` · **8:** `REDO` |
 | **Track Left / Right** (CC 102–103) | Scroll 8-track window left / right by 1 track | Bank left / right by 8 tracks |
 | **Grid / Options** (CC 89–90) | Mirror Track Left / Right (scroll 8-track window left / right by 1) | Bank left / right by 8 tracks |
 | **16 Fader Buttons** (CC 59–66, 67–74) | **Layer 1 (default):** Row 1 = **Mute**, Row 2 = **Solo**<br>**Layer 2:** Row 1 = **Rec Arm**, Row 2 = **Stop Clips** | — |
@@ -76,13 +76,13 @@ All controls operate in **InControl mode** on Port 2 (MIDI Channel 16).
 | **Transport `<<` / `>>`** (CC 112–113) | Playhead **Bar Back / Bar Forward** | **Step Back / Step Forward** |
 | **Transport Stop** (CC 114) | **Stop** sequencer | **Stop All Clips** |
 | **Transport Play** (CC 115) | **Play from Start / Stop** (`TogglePlayStart`) | **Play / Stop** from current position (`TogglePlay`) |
-| **Transport Loop** (CC 116) | Toggle **Loop** | Toggle **Metronome** |
-| **Transport Record** (CC 117) | **Record** | **Overdub** |
+| **Transport Loop** (CC 116) | Toggle **Loop** | Toggle **Metronome** (shown on 5th screen as `METRO ON`) |
+| **Transport Record** (CC 117) | **Record** | **Record to Arrange** |
 
 ## Screens & Tempo-Synced LEDs
 
-- **4 Left TFT Screens (cols 0–7):** Show live Q-Link parameter names (row 1), formatted values (row 2), track-colored knob arcs, and the 8 visible track names along the bottom row with the active track highlighted.
-- **5th TFT Screen (col 8):** Displays the current track number & name, active Q-Link bank (`QL 1-8` / `QL 9-16`), `SHIFT` indicator, and active fader-button layer (`MUTE/SOLO` or `ARM /STOP`), plus temporary popup notifications when switching banks/modes.
+- **4 Left TFT Screens (cols 0–7):** Show live Q-Link parameter names (row 1), formatted values (row 2), track-colored knob arcs, and the 8 visible track names along the bottom row with the active track highlighted (flipping to `MAIN | MIXER | MATRIX | CLIP | EDIT | SOUNDS | UNDO | REDO` while **Shift** is held).
+- **5th TFT Screen (col 8):** Displays the current track number & name, active Q-Link bank (`QL 1-8` / `QL 9-16`), `SHIFT` / `METRO ON` status, and active fader-button layer (`MUTE/SOLO` or `ARM /STOP`), plus temporary popup notifications when switching banks/modes or toggling the metronome.
 - **Fader LEDs & Track Select Buttons:** Display each track's normalized RGB color smoothly dimmed by track volume (and dimmed further when muted). On the **currently selected track**, both the fader LED and Track Select button blink together between white and the volume-faded track color (holding on the live faded color while you drag that fader).
 - **Clip Pads & Scenes:** Ready clips show true normalized RGB clip colors; **Playing / Recording / Overdubbing** pads pulse smoothly in green / red / orange; **Queued / Stopping** pads and queued scenes blink cleanly (8th-note for queued, 16th-note for queued-to-stop).
 - **MPC Tempo Sync:** All blinking and pulsing across the SL MkIII tracks your MPC's live **BPM** (`mpc.project.BPM`), and locks directly to the MPC sequencer playhead beat (`960 PPQN`) whenever playback is running.
