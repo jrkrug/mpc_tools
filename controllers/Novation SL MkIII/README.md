@@ -10,34 +10,51 @@ The script runs exclusively on **Port 2 (`SL MkIII InControl`, MIDI Channel 16)*
 - **MPC 3 Pro Pack** (clip workflow) for the 8×2 clip launcher, scene controls, and scrolling track window. Without clip workflow enabled, Q-Links, screens, faders, track buttons, and transport still work.
 - A **Novation SL MkIII** connected to the MPC's USB host port and switched to **InControl** mode.
 
-## Install
+## Quick Install
 
-### Option A: USB Storage / Controller Mode (no SSH needed)
+> **Important:** Do **not** unzip this onto an SD card or USB thumb drive — the MPC only loads user device scripts from its **internal** `MPC Documents/Devices/` folder. Also do **not** edit `slMkIII.lua` (or convert its line endings), or the checksum in `slMkIII.ini` will stop matching.
 
-1. Download this folder and keep `slMkIII.ini` and `slMkIII.lua` together — **do not edit `slMkIII.lua`** (even a single-character or line-ending change invalidates the checksum in `slMkIII.ini`).
-2. Put your MPC into **Controller / Storage Mode** (or access its internal drive) and copy the `Novation SL MkIII` folder into `MPC Documents/Devices/`, so you have:
+1. Download this folder and keep `slMkIII.ini` and `slMkIII.lua` together inside a folder named **`Novation SL MkIII`**.
+2. Copy the **`Novation SL MkIII`** folder into your MPC's **internal** `MPC Documents/Devices/` folder using whichever method fits your MPC:
+
+### Option A: USB Cable / Controller Mode (MPC Live III — easiest, no Wi-Fi/SSH)
+
+1. Connect your MPC Live III to your computer via USB and switch the MPC into **Controller Mode**.
+2. Open the MPC's internal drive on your computer and navigate to `MPC Documents/Devices/`.
+3. Drag the **`Novation SL MkIII`** folder in so you have:
    ```text
    MPC Documents/Devices/Novation SL MkIII/slMkIII.ini
    MPC Documents/Devices/Novation SL MkIII/slMkIII.lua
    ```
-3. Eject safely and **restart the MPC**.
-4. Plug in the SL MkIII over USB and press **InControl**. All 5 screens, pads, fader LEDs, and track buttons will light up automatically.
+4. Safely eject the drive and **restart the MPC**.
 
-### Option B: Over SSH / SCP
+### Option B: Drag-and-Drop over Wi-Fi (Works on ALL MPCs — no command line)
 
-1. Enable Developer SSH on the MPC (`Preferences → Enhancements → Enable Enhancements → Developer`, then **SHIFT + MENU → Developer**) and note your MPC's IP address.
-2. Copy both files to your MPC's `Devices` folder:
-   - **MPC Live III (NVMe internal storage):**
-     ```sh
-     ssh root@<ip> 'mkdir -p "/nvme/MPC Documents/Devices/Novation SL MkIII"'
-     scp slMkIII.ini slMkIII.lua "root@<ip>:/nvme/MPC Documents/Devices/Novation SL MkIII/"
-     ```
-   - **Other standalone MPCs (`/storage`):**
-     ```sh
-     ssh root@<ip> 'mkdir -p "/storage/MPC Documents/Devices/Novation SL MkIII"'
-     scp slMkIII.ini slMkIII.lua "root@<ip>:/storage/MPC Documents/Devices/Novation SL MkIII/"
-     ```
-3. **Restart the MPC** (and turn Developer SSH back off when done).
+1. On your MPC: **Menu → Preferences → Enhancements** → turn on **Enable Enhancements** and **Developer**.
+2. Hold **SHIFT + MENU** and tap **Developer** (starts SSH/SFTP on your MPC's Wi-Fi IP with username `root` and **no password**).
+3. Open an SFTP app on your computer (**WinSCP** on Windows, **Cyberduck** on Mac, or **FileZilla**) and connect:
+   - **Protocol:** SFTP | **Host:** `<your MPC IP>` | **Port:** `22` | **User:** `root` | **Password:** *(leave blank)*
+4. Drag the **`Novation SL MkIII`** folder into:
+   - **MPC Live III (NVMe internal storage):** `/nvme/MPC Documents/Devices/`
+   - **Other standalone MPCs (One+, Live II, X, Key 37/61):** `/storage/MPC Documents/Devices/`
+5. **Restart the MPC**, then turn **Developer** back off in Preferences.
+
+### Option C: Command Line (`ssh` / `scp`)
+
+- **MPC Live III:**
+  ```sh
+  ssh root@<ip> 'mkdir -p "/nvme/MPC Documents/Devices/Novation SL MkIII"'
+  scp slMkIII.ini slMkIII.lua "root@<ip>:/nvme/MPC Documents/Devices/Novation SL MkIII/"
+  ```
+- **Other standalone MPCs:**
+  ```sh
+  ssh root@<ip> 'mkdir -p "/storage/MPC Documents/Devices/Novation SL MkIII"'
+  scp slMkIII.ini slMkIII.lua "root@<ip>:/storage/MPC Documents/Devices/Novation SL MkIII/"
+  ```
+
+### Step 3: Connect & Play
+
+Plug your **Novation SL MkIII** into the MPC's USB host port and press **InControl**. All 5 screens, pads, fader LEDs, and track buttons will light up automatically, while Port 1 stays free for playing the keyboard.
 
 ## Controls
 
