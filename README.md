@@ -10,6 +10,7 @@ controller is plugged in; nothing on the MPC is patched or modified.
 | Controller | What it does | Tested on |
 |---|---|---|
 | [APC mini mk2](controllers/APC%20Mini%20mk2/) | 8x8 clip launcher for the clip matrix, with LEDs following clip state; track select; faders for track volume | MPC One+ Pro, MPC OS 3.10.1 |
+| [Novation SL MkIII](controllers/Novation%20SL%20MkIII/) | InControl mode (Port 2): Q-Links on 5 TFT screens, 8x2 clip launcher, 8 faders with volume-faded RGB LEDs, tempo-synced LEDs, track & transport controls | MPC Live III, MPC OS 3.10.1 |
 
 ## Tools
 
